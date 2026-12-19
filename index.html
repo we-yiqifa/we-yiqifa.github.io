@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>股票补仓降本计算器 · 补仓股数/均价/省多少一键算</title>
+<meta name="description" content="输入持仓成本、当前价、目标价，自动算出补仓股数、摊薄后新均价与投入金额，附摊薄效果与敏感性图表。手机浏览器、微信内均可直接使用。">
+<meta name="keywords" content="补仓计算器,股票补仓,摊薄成本,降本计算器,补仓股数,均价计算">
+<meta name="theme-color" content="#e64340">
+<meta name="author" content="补仓降本计算器">
+<!-- 微信内分享卡片（若在支持的环境托管，可显示标题与简介） -->
+<meta property="og:title" content="股票补仓降本计算器">
+<meta property="og:description" content="输入成本、目标价，一键算出补仓股数·新均价·省多少钱">
+<meta property="og:type" content="website">
+<meta name="format-detection" content="telephone=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#f2f4f8; --card:#ffffff; --primary:#e64340; --primary2:#ff7a45;
+    --text:#1f2937; --sub:#8a94a6; --line:#eef0f4; --green:#16a34a; --blue:#2f6bff;
+    --blueL:#bcd4ff; --blueL2:#6b9dff; --blueTxt:#3b82f6;
+    /* 补仓后统一用淡紫色（不占用按钮的红橙色） */
+    --purple:#8b5cf6; --purple2:#a78bfa; --purpleTxt:#7c3aed;
+    /* 两条参照虚线用独立色，避免与蓝/紫/绿重复 */
+    --target:#0d9488;   /* 目标价：青绿 */
+    --buy:#e11d48;      /* 计划买入价：玫红 */
+    --drop:#d97706; --dropTxt:#b45309;  /* 每股成本下降：琥珀橙（独立色） */
+    /* ── 语义色（全工具统一，图表/标注/文字共用；改这里即可全局换色）──
+       cost=原持仓(蓝)  add=补仓后(淡紫)  target=目标价(青绿)
+       buy=买入价(玫红)  drop=成本下降/需补量(琥珀橙)                     */
+    --c-cost:var(--blueTxt); --c-cost-line:var(--blue);
+    --c-add:var(--purpleTxt); --c-add-line:var(--purple); --c-add-fill:var(--purple2);
+    --c-target:var(--target); --c-buy:var(--buy);
+    --c-drop:var(--dropTxt); --c-drop-line:var(--drop);
+    /* 柱子渐变：原持仓=亮青蓝，补仓后=亮橙红 */
+    --barA1:#7ee0ff; --barA2:#2b8fff; --barA3:#1f5fd6;
+    --barB1:#ffb84d; --barB2:#ff6a3d; --barB3:#e6352f;
+    --shadow:0 4px 18px rgba(30,40,60,.05);
+    --ghost-bg:#ffffff;
+    --btn-border:#d9dee7; --ghost-hover:#f2f4f8;
+    --res-bg1:#fff5f3; --res-bg2:#fff9f5; --res-border:#ffe0d8; --res-dash:#f0d8d0;
+    --item-bg:#ffffff;
+    --tip-bg:#ffffff;
+    --time-col:#b6bcc8; --del-col:#c9ccd6;
+    --toast-bg:rgba(31,41,55,.92);
+  }
+  html[data-theme="dark"]{
+    --bg:#12141a; --card:#1c1f28; --primary:#ff6b63; --primary2:#ffa06b;
+    --text:#e8eaf0; --sub:#9aa1b1; --line:#2a2e3a; --green:#4ade80; --blue:#6b93ff;
+    --blueL:#3a4f7a; --blueL2:#5b82d6; --blueTxt:#8fb0ff;
+    --purple:#a78bfa; --purple2:#c4b5fd; --purpleTxt:#b794f6;
+    --target:#2dd4bf;   /* 目标价：青绿（暗底更亮） */
+    --buy:#fb7185;      /* 计划买入价：玫红（暗底更柔） */
+    --drop:#fbbf24; --dropTxt:#fbbf24;  /* 每股成本下降：琥珀橙（暗底提亮） */
+    --c-cost:var(--blueTxt); --c-cost-line:var(--blue);
+    --c-add:var(--purpleTxt); --c-add-line:var(--purple); --c-add-fill:var(--purple2);
+    --c-target:var(--target); --c-buy:var(--buy);
+    --c-drop:var(--dropTxt); --c-drop-line:var(--drop);
+    --barA1:#5fd0f5; --barA2:#2f8ce0; --barA3:#1c53b8;
+    --barB1:#ffab3d; --barB2:#ff6240; --barB3:#d92f2f;
+    --shadow:0 4px 18px rgba(0,0,0,.35);
+    --ghost-bg:#242832;
+    --btn-border:#3a4152; --ghost-hover:#2b303c;
+    --res-bg1:#2a2020; --res-bg2:#241f22; --res-border:#4a2f2c; --res-dash:#3a2c2a;
+    --item-bg:#242832;
+    --tip-bg:#1c1f28;
+    --time-col:#7a8090; --del-col:#6a7080;
+    --toast-bg:rgba(20,22,30,.95);
+  }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.5;
+    padding:16px; padding-bottom:40px; max-width:520px; margin:0 auto;
+    transition:background .25s, color .25s;
+  }
+  /* 主题切换按钮 */
+  .theme-toggle{
+    position:absolute; top:14px; right:2px; width:38px; height:38px;
+    border:none; border-radius:50%; background:var(--item-bg); color:var(--text);
+    font-size:18px; cursor:pointer; box-shadow:var(--shadow); transition:.2s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .theme-toggle:active{ transform:scale(.9); }
+  .header{ position:relative; }
+  .header{ text-align:center; padding:14px 0 20px; }
+  .header h1{ font-size:21px; font-weight:700; letter-spacing:.5px; }
+  .header p{ font-size:13px; color:var(--sub); margin-top:6px; }
+.header p.author{ font-size:12px; color:var(--muted,#9aa0a6); margin-top:8px; letter-spacing:.3px; }
+
+  .card{
+    background:var(--card); border-radius:16px; padding:6px 18px;
+    box-shadow:var(--shadow); margin-bottom:16px;
+  }
+  .field{ padding:16px 0; border-bottom:1px solid var(--line); }
+  .field:last-child{ border-bottom:none; }
+  .field label{ display:block; font-size:14px; color:var(--text); font-weight:600; margin-bottom:8px; }
+  .field label span{ color:var(--sub); font-weight:400; font-size:12px; margin-left:6px; }
+  .input-wrap{ position:relative; display:flex; align-items:center; }
+  .input-wrap input{
+    flex:1; width:100%; border:none; outline:none; font-size:19px; font-weight:600;
+    color:var(--text); background:transparent; padding:4px 44px 4px 0;
+  }
+  .input-wrap .unit{ position:absolute; right:0; font-size:13px; color:var(--sub); }
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  input[type=number]{ -moz-appearance:textfield; }
+
+  .btns{ display:flex; gap:12px; margin:4px 0 18px; }
+  .btn{ flex:1; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:700; cursor:pointer; transition:.15s; }
+  .btn-primary{ background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; box-shadow:0 6px 16px rgba(230,67,64,.25); }
+  .btn-primary:active{ transform:scale(.97); }
+  .btn-ghost{ background:var(--ghost-bg); color:var(--sub); border:1px solid var(--btn-border); box-shadow:var(--shadow); }
+  .btn-ghost:active{ background:var(--ghost-hover); }
+
+  .result{ background:linear-gradient(135deg,var(--res-bg1),var(--res-bg2)); border:1px solid var(--res-border); }
+  .result .r-title{ font-size:13px; color:var(--sub); }
+  .result .r-main{ font-size:34px; font-weight:800; color:var(--primary); margin:6px 0 2px; }
+  .result .r-main small{ font-size:15px; font-weight:600; margin-left:4px; }
+  .result .r-sub{ font-size:13px; color:var(--sub); padding-top:8px; border-top:1px dashed var(--res-dash); margin-top:10px; }
+  .r-grid{ display:flex; gap:10px; margin-top:12px; }
+  .r-grid .r-item{ flex:1; background:var(--item-bg); border-radius:10px; padding:10px; text-align:center; }
+  .r-grid .r-item .v{ font-size:16px; font-weight:700; color:var(--text); }
+  .r-grid .r-item .k{ font-size:11px; color:var(--sub); margin-top:2px; }
+
+  .hist-head{ display:flex; align-items:center; justify-content:space-between; padding:16px 2px 10px; }
+  .hist-head h2{ font-size:16px; font-weight:700; }
+  .hist-head button{ border:none; background:none; color:var(--primary); font-size:13px; cursor:pointer; }
+  .hist-empty{ text-align:center; color:var(--sub); font-size:13px; padding:22px 0; }
+  .hist-item{
+    background:var(--item-bg); border-radius:14px; padding:14px 16px; margin-bottom:10px;
+    box-shadow:var(--shadow); cursor:pointer; transition:.15s;
+    border-left:3px solid var(--primary);
+  }
+  .hist-item:active{ transform:scale(.99); }
+  .hist-item .h-top{ display:flex; justify-content:space-between; align-items:center; }
+  .hist-item .h-e{ font-size:19px; font-weight:800; color:var(--primary); }
+  .hist-item .h-e small{ font-size:12px; font-weight:600; }
+  .hist-item .h-time{ font-size:11px; color:var(--time-col); }
+  .hist-item .h-del{ font-size:16px; color:var(--del-col); padding:0 4px; }
+  .hist-item .h-params{ font-size:12px; color:var(--sub); margin-top:6px; line-height:1.7; }
+  .hist-item .h-params b{ color:var(--text); font-weight:600; }
+
+  .tip{ font-size:12px; color:var(--sub); background:var(--tip-bg); border-radius:12px; padding:14px 16px; line-height:1.7; }
+  .tip b{ color:var(--text); }
+  .err{ color:var(--primary); font-size:13px; padding:2px 4px; }
+  .hidden{ display:none; }
+  .footer{ text-align:center; font-size:11px; color:var(--time-col); margin-top:18px; }
+  .toast{
+    position:fixed; left:50%; bottom:60px; transform:translateX(-50%);
+    background:var(--toast-bg); color:#fff; font-size:13px; padding:10px 18px;
+    border-radius:20px; opacity:0; transition:.25s; pointer-events:none; z-index:9;
+  }
+  .toast.show{ opacity:1; bottom:80px; }
+
+  /* ---------- 通用弹窗 ---------- */
+  .modal-mask{
+    position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50;
+    display:none; align-items:center; justify-content:center; padding:24px;
+  }
+  .modal-mask.show{ display:flex; }
+  .modal-box{
+    background:var(--card-bg,#fff); border-radius:16px; width:100%; max-width:340px;
+    padding:18px 18px 14px; box-shadow:0 12px 40px rgba(0,0,0,.25);
+  }
+  .modal-title{ font-size:16px; font-weight:700; margin-bottom:10px; color:var(--text); }
+  .modal-body{ font-size:13px; color:var(--sub); line-height:1.6; }
+  .modal-foot{ display:flex; gap:10px; margin-top:16px; }
+  .modal-foot button{
+    flex:1; border:none; border-radius:10px; padding:11px 0; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .modal-btn-primary{ background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; }
+  .modal-foot button.modal-btn-ghost{ background:var(--ghost-bg); color:var(--sub); border:1px solid var(--btn-border); }
+  .modal-foot button.modal-btn-ghost:active{ background:var(--ghost-hover); }
+  .modal-textarea{
+    width:100%; box-sizing:border-box; height:120px; margin-top:10px; padding:8px;
+    border:1px solid var(--line); border-radius:8px; font-size:11px; color:var(--text);
+    background:var(--ghost-bg); resize:vertical; font-family:monospace;
+  }
+
+  /* ---------- 图表 ---------- */
+  .chart-card{ padding:6px 14px 14px; }
+  .chart-tabs{ display:flex; gap:6px; padding:10px 0 4px; }
+  .ctab{
+    flex:1; border:1px solid var(--btn-border); background:var(--ghost-bg); color:var(--sub);
+    font-size:13px; font-weight:600; padding:9px 0; border-radius:10px; cursor:pointer; transition:.15s;
+  }
+  .ctab.active{ background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; border-color:transparent; }
+  .chart-box{ position:relative; width:100%; height:230px; margin-top:8px; }
+  .chart-box canvas{ width:100%; height:100%; display:block; }
+  .chart-note{ font-size:12px; color:var(--sub); line-height:1.7; margin-top:10px; padding-top:10px; border-top:1px dashed var(--res-dash); }
+  .chart-note b{ color:var(--primary); }
+  .chart-note b.c-blue{ color:var(--c-cost); }    /* 原持仓 → 蓝 */
+  .chart-note b.c-pri{ color:var(--c-add); }      /* 补仓后 → 淡紫 */
+  .chart-note b.c-drop{ color:var(--c-drop); }   /* 每股成本下降 → 琥珀橙（与图表标注同色） */
+  .chart-note i.dot{ font-style:normal; }
+  .chart-note i.dot-b{ color:var(--c-cost); }
+  .chart-note i.dot-p{ color:var(--c-add); }      /* 补仓后 → 紫 */
+  .chart-note i.dot-g{ color:var(--c-target); }   /* 目标价 → 青绿 */
+  .chart-note i.dot-buy{ color:var(--c-buy); }    /* 买入价 → 玫红 */
+  .chart-note em.dot-bl{ font-style:normal; color:var(--blue); }
+
+  /* ---------- 数字键盘 ---------- */
+  .input-wrap input{ cursor:pointer; }
+  .input-wrap input:focus{ outline:none; }
+  .kbd-mask{
+    position:fixed; inset:0; background:rgba(0,0,0,.35);
+    z-index:20; opacity:0; pointer-events:none; transition:.2s;
+  }
+  .kbd-mask.show{ opacity:1; pointer-events:auto; }
+  /* 键盘：锚定在输入框正下方（top 由 JS 动态计算），页面会自动滚/移，保证不遮挡输入框 */
+  .kbd{
+    position:fixed; left:8px; right:8px; top:0; z-index:21;
+    max-width:520px; margin:0 auto;
+    background:var(--card); padding:8px 7px calc(8px + env(safe-area-inset-bottom));
+    opacity:0; pointer-events:none; transform:translateY(-8px) scale(.98);
+    transition:opacity .18s, transform .18s cubic-bezier(.3,.8,.3,1);
+    box-shadow:0 8px 28px rgba(0,0,0,.28); border-radius:14px;
+    border:1px solid var(--line);
+  }
+  .kbd.show{ opacity:1; pointer-events:auto; transform:translateY(0) scale(1); }
+  .kbd-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:2px 6px 8px; font-size:13px; color:var(--sub);
+  }
+  .kbd-bar b{ color:var(--primary); font-size:14px; }
+  .kbd-bar button{
+    border:1px solid var(--btn-border); background:var(--ghost-bg); color:var(--primary);
+    font-size:13px; font-weight:700; padding:6px 14px; border-radius:8px; cursor:pointer;
+  }
+  .kbd-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+  .kbd-key{
+    border:1px solid var(--btn-border); background:var(--item-bg); color:var(--text);
+    font-size:27px; font-weight:800; padding:17px 0; border-radius:11px;
+    cursor:pointer; box-shadow:var(--shadow); transition:background .08s;
+    display:flex; align-items:center; justify-content:center;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    user-select:none; -webkit-user-select:none;
+  }
+  .kbd-key:active{ background:var(--line); }
+  .kbd-key.act{ background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#fff; font-size:17px; font-weight:800; border-color:transparent; }
+  .kbd-key.ok{ background:var(--primary); color:#fff; font-size:17px; font-weight:800; grid-column:span 2; border-color:transparent; }
+  .kbd-key.fn{ font-size:19px; font-weight:800; color:var(--sub); }
+  /* 键盘打开时，给页面底部留出空间，保证能滚动到任何输入框 */
+  body.kbd-open{ padding-bottom:320px; }
+  .app-footer{
+    text-align:center;
+    color:var(--sub);
+    font-size:13px;
+    letter-spacing:.5px;
+    padding:18px 0 28px;
+    margin-top:6px;
+  }
+  .app-footer b{ color:var(--primary); font-weight:700; }
+  .custom-entry{
+    margin-top:12px; font-size:11px; color:var(--sub);
+    text-decoration:underline; cursor:pointer; opacity:.7;
+  }
+  .custom-entry:active{ opacity:1; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="切换主题">🌙</button>
+    <h1>📉 股票补仓降本计算器</h1>
+    <p>算清要补多少股，才能把成本降到目标价</p>
+    <p class="author">工具制作：草里冬瓜</p>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label>当前持仓成本价 <span>A</span></label>
+      <div class="input-wrap">
+        <input type="text" id="A" data-dec="1" readonly placeholder="如 10.00" onclick="openKbd('A','当前持仓成本价')" onkeydown="filterNumeric(event,this.dataset.dec)" oninput="sanitizeInput(this,this.dataset.dec)">
+        <span class="unit">元/股</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>当前持仓的股数 <span>B</span></label>
+      <div class="input-wrap">
+        <input type="text" id="B" data-dec="0" readonly placeholder="如 1000" onclick="openKbd('B','当前持仓的股数')" onkeydown="filterNumeric(event,this.dataset.dec)" oninput="sanitizeInput(this,this.dataset.dec)">
+        <span class="unit">股</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>想要降到的目标价 <span>C</span></label>
+      <div class="input-wrap">
+        <input type="text" id="C" data-dec="1" readonly placeholder="如 8.50" onclick="openKbd('C','想要降到的目标价')" onkeydown="filterNumeric(event,this.dataset.dec)" oninput="sanitizeInput(this,this.dataset.dec)">
+        <span class="unit">元/股</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>计划再买入的股价 <span>D</span></label>
+      <div class="input-wrap">
+        <input type="text" id="D" data-dec="1" readonly placeholder="如 7.80" onclick="openKbd('D','计划再买入的股价')" onkeydown="filterNumeric(event,this.dataset.dec)" oninput="sanitizeInput(this,this.dataset.dec)">
+        <span class="unit">元/股</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="btn btn-primary" onclick="calc()">开始计算</button>
+    <button class="btn btn-ghost" onclick="reset()">重置</button>
+  </div>
+
+  <div id="err" class="err hidden"></div>
+
+  <div class="card result hidden" id="resCard">
+    <div class="r-title">需要再买入的股数（E）</div>
+    <div class="r-main"><span id="outE">0</span><small>股</small></div>
+    <div class="r-grid">
+      <div class="r-item"><div class="v" id="outLot">0</div><div class="k">约合手数(100股/手)</div></div>
+      <div class="r-item"><div class="v" id="outMoney">0</div><div class="k">需投入资金(元)</div></div>
+    </div>
+    <div class="r-sub" id="outDetail"></div>
+    <div style="margin-top:12px">
+      <button class="btn btn-ghost" style="width:100%;padding:12px;font-size:14px" onclick="saveHist()">💾 保存这条记录</button>
+    </div>
+  </div>
+
+  <!-- 图表区 -->
+  <div class="card chart-card hidden" id="chartCard">
+    <div class="chart-tabs">
+      <button class="ctab active" id="tab0" onclick="switchTab(0)">摊薄效果</button>
+      <button class="ctab" id="tab1" onclick="switchTab(1)">补仓敏感性</button>
+    </div>
+    <div class="chart-box">
+      <canvas id="cv"></canvas>
+    </div>
+    <div class="chart-note" id="chartNote"></div>
+  </div>
+
+  <div id="histWrap" class="hidden">
+    <div class="hist-head">
+      <h2>🕘 历史记录</h2>
+      <div style="display:flex;gap:14px;align-items:center">
+        <button id="btnExport" onclick="exportHist()">导出备份</button>
+        <button onclick="pasteImport()">粘贴导入</button>
+        <button id="btnClear" onclick="confirmClear()">清空</button>
+      </div>
+    </div>
+    <div id="histLegend" style="font-size:9.5px;line-height:1.7;margin:2px 0 8px;color:var(--sub);white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <span style="color:var(--c-cost)">■</span>原持仓成本
+      　<span style="color:var(--c-add)">■</span>补仓后(股数/均价/投入)
+      　<span style="color:var(--c-buy)">━</span>买入价
+      　<span style="color:var(--c-target)">┄</span>目标价
+    </div>
+    <div id="histEmpty" style="font-size:12px;line-height:1.7;color:var(--sub);padding:10px 2px">
+      暂无记录。点右上「粘贴导入」可恢复之前备份的记录。
+    </div>
+    <div id="histList"></div>
+  </div>
+
+  <!-- 通用弹窗（确认框 / 导出面板），替代被 WebView 拦截的 confirm/alert -->
+  <div class="modal-mask" id="modalMask">
+    <div class="modal-box">
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <div class="tip" style="margin-top:16px">
+    <b>计算原理</b><br>
+    依据公式 <b>A×B + D×E = (B+E)×C</b>，即「原持仓成本 + 补仓成本 = 补仓后总成本」。<br>
+    解方程得：<b>E = B×(C−A) / (D−C)</b><br>
+    算出结果后，<b>E 会向上取整到 100 股（1 手）的整数倍</b>，因为 A 股买入单位为整手。取整后均价会略低于（或恰好等于）目标价。<br><br>
+    <b>使用提示</b><br>
+    • 目标价 C 必须低于原成本 A，否则无需补仓；<br>
+    • 买入价 D 必须低于目标价 C，补仓才有效；<br>
+    • 结果未计手续费、印花税等交易成本，实际需略多买一点；<br>
+    • 点击任意历史记录可一键回填参数，方便反复试算；<br>
+    • 记录保存在本机浏览器中，清除浏览数据会一并消失，<b>建议定期「导出备份」</b>；<br>
+    • 「导出备份」点「复制文本」，粘贴到备忘录/微信收藏保存即可；<br>
+    • 换手机或重装后用「<b>粘贴导入</b>」恢复：先复制备份文本，再点「粘贴导入」粘进弹窗、点「导入」即可合并（按时间去重）；<br>
+    • 点输入框会弹出内置数字键盘，「股数」键自动隐藏小数点，价格键支持小数。
+  </div>
+
+  <div class="footer">
+    <div>投资有风险，计算结果仅供参考，不构成任何投资建议</div>
+    <div style="margin-top:6px;">本工具仅做数学测算，不预测涨跌，据此操作风险自担</div>
+    <div class="custom-entry" onclick="showCustom()">更多个性化功能 · 点此定制 ✎</div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <!-- 定制联系弹窗 -->
+  <div class="modal-mask" id="customMask" style="display:none;">
+    <div class="modal-box" style="max-width:340px;">
+      <div class="modal-title">🛠 一对一定制</div>
+      <div class="modal-body" style="line-height:1.9;">
+        满足合理合法需求，20年免费维护<br>
+        联系方式：WX(<span style="user-select:all;-webkit-user-select:all;font-weight:600;">ABB8341</span>)
+        <div style="font-size:12px;color:#9aa0ac;margin-top:6px;">若复制按钮无效，可长按上方WX手动复制</div>
+      </div>
+      <div class="modal-foot">
+        <button class="modal-btn-ghost" style="flex:1;" onclick="hideCustom()">关闭</button>
+        <button class="modal-btn-primary" style="flex:1;" onclick="copyContact()">复制联系方式</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义数字键盘 -->
+  <div class="kbd-mask" id="kbdMask" onclick="closeKbd()"></div>
+  <div class="kbd" id="kbd">
+    <div class="kbd-bar">
+      <span>正在输入：<b id="kbdName">-</b></span>
+      <button onclick="closeKbd()">完成</button>
+    </div>
+    <div class="kbd-grid">
+      <button class="kbd-key" data-k="7" onclick="kInput('7')">7</button>
+      <button class="kbd-key" data-k="8" onclick="kInput('8')">8</button>
+      <button class="kbd-key" data-k="9" onclick="kInput('9')">9</button>
+      <button class="kbd-key fn" data-act="back" onclick="kBack()">⌫</button>
+
+      <button class="kbd-key" data-k="4" onclick="kInput('4')">4</button>
+      <button class="kbd-key" data-k="5" onclick="kInput('5')">5</button>
+      <button class="kbd-key" data-k="6" onclick="kInput('6')">6</button>
+      <button class="kbd-key fn" id="kDot" data-act="dot" onclick="kDot()">.</button>
+
+      <button class="kbd-key" data-k="1" onclick="kInput('1')">1</button>
+      <button class="kbd-key" data-k="2" onclick="kInput('2')">2</button>
+      <button class="kbd-key" data-k="3" onclick="kInput('3')">3</button>
+      <button class="kbd-key act" data-act="clear" onclick="kClear()">清空</button>
+
+      <button class="kbd-key" data-k="0" onclick="kInput('0')">0</button>
+      <button class="kbd-key act" data-act="00" onclick="kInput('00')">00</button>
+      <button class="kbd-key ok" data-act="ok" onclick="closeKbd()">确定</button>
+    </div>
+  </div>
+
+<script>
+const KEY = 'stockCalcHistory';
+const THEME_KEY = 'stockCalcTheme';
+let lastResult = null;
+
+/* ---------- 暗色主题 ---------- */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+}
+(function initTheme(){
+  const saved = localStorage.getItem(THEME_KEY);
+  // 有记忆用记忆；否则跟随系统偏好
+  const preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const t = saved ? saved : (preferDark ? 'dark' : 'light');
+  applyTheme(t);
+})();
+
+function calc(){
+  const A = parseFloat((document.getElementById('A').value||'').trim());
+  const B = parseFloat((document.getElementById('B').value||'').trim());
+  const C = parseFloat((document.getElementById('C').value||'').trim());
+  const D = parseFloat((document.getElementById('D').value||'').trim());
+  const err = document.getElementById('err');
+  const card = document.getElementById('resCard');
+  err.classList.add('hidden'); card.classList.add('hidden');
+
+  if([A,B,C,D].some(v=>isNaN(v))){ return showErr('请完整填写 4 项参数'); }
+  if(A<=0||B<=0||C<=0||D<=0){ return showErr('各项数值均需大于 0'); }
+  if(C>=A){ return showErr('目标价 C 需低于当前成本价 A，否则无需补仓'); }
+  if(D>=C){ return showErr('买入价 D 需低于目标价 C，补仓才能拉低均价'); }
+
+  const rawE = B * (C - A) / (D - C);
+  const E = Math.ceil(rawE/100) * 100;   // 向上取整到 100 股（1手）的整数倍
+  const money = E * D;
+  const lot = E/100;
+  const newTotal = B + E;
+  const newCost = (A*B + D*E) / newTotal;
+
+  document.getElementById('outE').textContent = E.toLocaleString('zh-CN');
+  document.getElementById('outLot').textContent = lot + ' 手';
+  document.getElementById('outMoney').textContent = money.toLocaleString('zh-CN',{maximumFractionDigits:0});
+  document.getElementById('outDetail').innerHTML =
+    `理论需补 <b>${rawE.toFixed(2)}</b> 股，向上取整到整手后为 <b>${E}</b> 股。<br>` +
+    `补仓后总持股 <b class="c-blue">${newTotal.toLocaleString('zh-CN')}</b> 股，实际摊薄均价为 <b class="c-pri">${fmtNum(newCost)}</b> 元/股` +
+    `（${newCost <= C + 1e-6 ? '已达成' : '接近'}目标价 ${fmtNum(C)}）。`;
+
+  card.classList.remove('hidden');
+  lastResult = {A,B,C,D,E,rawE,money,lot,newTotal,newCost};
+  document.getElementById('chartCard').classList.remove('hidden');
+  drawChart(curTab);
+}
+function showErr(msg){
+  const err=document.getElementById('err'); err.textContent='⚠️ '+msg; err.classList.remove('hidden');
+}
+function reset(){
+  ['A','B','C','D'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('err').classList.add('hidden');
+  document.getElementById('resCard').classList.add('hidden');
+  document.getElementById('chartCard').classList.add('hidden');
+  lastResult = null;
+}
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),1600);
+}
+/* ---------- 一对一定制入口 ---------- */
+function showCustom(){ document.getElementById('customMask').style.display='flex'; }
+function hideCustom(){ document.getElementById('customMask').style.display='none'; }
+function copyContact(){
+  const txt='ABB8341';
+  // 方案1：新 API（仅 HTTPS/localhost 可用）
+  if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+    navigator.clipboard.writeText(txt).then(()=>toast('已复制WX ABB8341')).catch(()=>fallbackCopy(txt));
+    return;
+  }
+  fallbackCopy(txt);
+}
+// 方案2：老式 select+execCommand，兼容 file:// / 微信内置浏览器 / HTTP / iOS
+function fallbackCopy(txt){
+  let ta=null;
+  try{
+    ta=document.createElement('textarea');
+    ta.value=txt;
+    ta.setAttribute('readonly','');
+    ta.style.position='fixed';
+    // 关键：放进视口内（不能 -9999px，否则 iOS/微信无法选中复制）
+    ta.style.left='0';
+    ta.style.top='0';
+    ta.style.width='1px';
+    ta.style.height='1px';
+    ta.style.padding='0';
+    ta.style.border='none';
+    ta.style.outline='none';
+    ta.style.boxShadow='none';
+    ta.style.background='transparent';
+    ta.style.opacity='0';
+    ta.style.zIndex='-1';
+    document.body.appendChild(ta);
+
+    // iOS 需要单独处理选区
+    const isIOS=/iP(hone|od|ad)/i.test(navigator.userAgent);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, txt.length);
+    if(isIOS){ ta.setSelectionRange(0, txt.length); } // iOS 二次设置更稳
+    let ok=false;
+    try{ ok=document.execCommand('copy'); }catch(e){ ok=false; }
+    document.body.removeChild(ta);
+    ta=null;
+    toast(ok ? '已复制WX ABB8341' : '请长按下方WX手动复制');
+  }catch(e){
+    if(ta && ta.parentNode){ ta.parentNode.removeChild(ta); }
+    toast('请长按下方WX手动复制');
+  }
+}
+/* ---------- 自定义数字键盘 ---------- */
+let kbdTarget = null;   // 当前正在输入的 input 元素
+
+/* 快速平滑滚动（比原生 smooth 更快：固定 140ms 完成）
+   —— 避免键盘弹出时页面缓慢上移带来的迟滞感 */
+let _scrollRAF = null;
+function smoothScrollTo(target, dur){
+  target = Math.max(0, target);
+  const start = window.scrollY || window.pageYOffset || 0;
+  const dist = target - start;
+  if(Math.abs(dist) < 1){ window.scrollTo(0, target); return; }
+  if(_scrollRAF) cancelAnimationFrame(_scrollRAF);
+  const t0 = performance.now();
+  // easeOutCubic：起步快、收尾稳，滚动距离越远速度越快但时长恒定
+  function step(now){
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
+    window.scrollTo(0, start + dist * e);
+    placeKbd();                      // 滚动途中同步跟着修正键盘位置
+    if(p < 1){ _scrollRAF = requestAnimationFrame(step); }
+    else { _scrollRAF = null; window.scrollTo(0, target); placeKbd(); }
+  }
+  _scrollRAF = requestAnimationFrame(step);
+}
+
+/* 把键盘锚定在输入框正下方；空间不够时自动滚动页面，
+   使输入框始终位于键盘上方、绝不被遮挡 */
+function placeKbd(){
+  const el = kbdTarget, kbd = document.getElementById('kbd');
+  if(!el || !kbd.classList.contains('show')) return;
+  const GAP = 10, M = 8;                 // 与输入框间距 / 屏幕边距
+  const er = el.getBoundingClientRect();
+  const kh = kbd.offsetHeight || 300;
+  const vh = window.innerHeight;
+  const spaceBelow = vh - er.bottom;     // 输入框下方剩余空间
+  let top;
+
+  // 目标：让输入框底边落在 (视口高 - 键盘高 - 间距) 之上
+  const maxInputBottom = vh - kh - GAP - 6;
+  if(er.bottom <= maxInputBottom){
+    // 下方空间足够：键盘直接贴在输入框正下方
+    top = er.bottom + GAP;
+  } else {
+    // 下方不够 → 自动滚动页面（上移），把输入框顶到键盘上方
+    const delta = er.bottom - maxInputBottom;   // 需要上移的距离
+    const cur = window.scrollY || window.pageYOffset || 0;
+    const maxScroll = Math.max(0, (document.body.scrollHeight - vh) - cur);
+    const doScroll = Math.min(delta, maxScroll);
+    if(doScroll > 1){ smoothScrollTo(cur + doScroll, 140); }
+    // 能滚到的部分按上移量修正，滚不到的部分由键盘顶到最低安全位
+    const remain = delta - doScroll;
+    top = Math.max(M + 46, vh - kh - M - remain);
+  }
+  // 最终夹取：既不出屏底，也不压住顶部标题
+  top = Math.min(top, vh - kh - M);
+  if(top < M + 46) top = M + 46;
+  kbd.style.top = top + 'px';
+}
+
+function openKbd(id, name){
+  kbdTarget = document.getElementById(id);
+  document.getElementById('kbdName').textContent = name;
+  // 股数(B)为整数，不显示小数点键
+  document.getElementById('kDot').style.visibility =
+    kbdTarget.dataset.dec === '0' ? 'hidden' : 'visible';
+  document.getElementById('kbdMask').classList.add('show');
+  document.getElementById('kbd').classList.add('show');
+  document.body.classList.add('kbd-open');
+  if(!kbdTarget.value){ kbdTarget.value = ''; }
+  // 先显示拿到真实高度，再定位（两帧保证布局完成）
+  requestAnimationFrame(()=>requestAnimationFrame(placeKbd));
+  if(window.iOSWakeScroll){ window.iOSWakeScroll(); }
+}
+function closeKbd(autoCalc){
+  // 价格类字段（data-dec != 0）失焦时只补零、不四舍五入：
+  // 无小数点 → 补 ".00"；1 位小数 → 补一个 0 成 2 位；2 位或 3 位小数 → 原样保留
+  if(kbdTarget && kbdTarget.dataset.dec !== '0'){
+    let raw = (kbdTarget.value || '').trim();
+    if(raw === '.' ) raw = '';
+    if(raw !== '' && !isNaN(parseFloat(raw))){
+      const dot = raw.indexOf('.');
+      if(dot < 0){ kbdTarget.value = raw + '.00'; }              // 整数 → 13.00
+      else{ const dec = raw.length - dot - 1;
+            if(dec === 1){ kbdTarget.value = raw + '0'; }        // 1 位 → 8.5 变 8.50
+            else { kbdTarget.value = raw; } }                    // 2/3 位 → 原样，不四舍五入
+    }
+  }
+  document.getElementById('kbdMask').classList.remove('show');
+  document.getElementById('kbd').classList.remove('show');
+  document.body.classList.remove('kbd-open');
+  kbdTarget = null;
+  if(autoCalc){ calc(); }
+}
+function kInput(s){
+  if(!kbdTarget) return;
+  const allowDot = kbdTarget.dataset.dec !== '0';
+  let v = kbdTarget.value;
+  // 小数点：仅价格类可用，且不能重复输入
+  if(s === '.'){
+    if(!allowDot || v.includes('.')) return;
+    kbdTarget.value = (v === '0' ? '0' : v) + '.';
+    return;
+  }
+  // 数字键（s 可能是单个数字，也可能是 '00'）
+  if(v === '0'){ v = ''; }               // 消除前导 0
+  // 已有小数点：加上本次要输入的数字后不能超过 3 位小数，否则整段拒绝
+  if(v.includes('.')){
+    const dec = v.split('.')[1] || '';
+    if(dec.length + s.length > 3) return;
+  }
+  // 总长度（不含小数点）不超过 12 位，否则拒绝
+  if((v + s).replace('.','').length > 12) return;
+  v = v + s;
+  // 若整体仍是纯 0（如空串按 00、或得 00），规范成单个 0
+  if(!v.includes('.') && /^0+$/.test(v)){ v = '0'; }
+  kbdTarget.value = v;
+}
+function kDot(){ kInput('.'); }
+/* 直接拒绝非数字字符：物理键盘按键过滤（dec==='0' 为整数，禁小数点） */
+function filterNumeric(e, dec){
+  const code = e.keyCode;
+  // 允许：退格/制表/回车/Esc/方向键/删除 等控制键
+  if([8,9,13,27,37,38,39,40,46].indexOf(code) >= 0) return;
+  const k = e.key;
+  if(k === '.'){ if(dec === '0' || e.target.value.indexOf('.') >= 0) e.preventDefault(); return; }
+  if(k === '-' || k === '+' || k === 'e' || k === 'E'){ e.preventDefault(); return; }
+  if(!/^[0-9]$/.test(k)) e.preventDefault();   // 其余一律非数字，拒绝
+}
+/* 兜底清洗：粘贴/脚本改值等场景，去掉非数字字符；价格(dec!=='0')小数点后最多 3 位 */
+function sanitizeInput(el, dec){
+  let v = String(el.value || '').replace(/[^\d.]/g, '');
+  const i = v.indexOf('.');
+  if(i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, ''); // 只留第一个小数点
+  if(dec === '0'){ v = v.replace(/\./g, ''); }                          // 整数框去掉小数点
+  else if(v.indexOf('.') >= 0){ const p = v.split('.'); v = p[0] + '.' + p[1].slice(0, 3); } // 价格最多3位小数
+  if(v !== el.value) el.value = v;
+}
+function kBack(){
+  if(!kbdTarget) return;
+  kbdTarget.value = kbdTarget.value.slice(0, -1);
+}
+function kClear(){
+  if(!kbdTarget) return;
+  kbdTarget.value = '';
+}
+
+/* 灵敏度：手指一落下就输入（不等 click 的 300ms 判定与焦点跳转）。
+   用 _ts 标记避免同一手势再触发一次 onclick 造成重复输入。 */
+(function bindKbdTouch(){
+  const kbd = document.getElementById('kbd');
+  const act = {
+    back:  ()=>kBack(),
+    dot:   ()=>kDot(),
+    clear: ()=>kClear(),
+    ok:    ()=>closeKbd(),
+    '00':  ()=>kInput('00')
+  };
+  const handler = e=>{
+    const btn = e.target.closest('.kbd-key');
+    if(!btn || !kbd.contains(btn)) return;
+    e.preventDefault();              // 阻止焦点跳转与随后的合成 click
+    btn._ts = true;
+    const k = btn.dataset.k;
+    if(k !== undefined){ kInput(k); }
+    else if(act[btn.dataset.act]){ act[btn.dataset.act](); }
+    // 输入后输入框内容/布局可能变化，保持键盘锚定位置
+    requestAnimationFrame(placeKbd);
+  };
+  kbd.addEventListener('touchstart', handler, { passive:false });
+  // 若 touchstart 已被拦截，onclick 里跳过，防重复
+  kbd.addEventListener('click', e=>{
+    const btn = e.target.closest('.kbd-key');
+    if(btn && btn._ts){ btn._ts = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
+
+/* 键盘打开期间：滚动、旋转、字体变化都要重新锚定，始终不遮挡输入框 */
+window.addEventListener('resize', ()=>{ if(kbdTarget) placeKbd(); });
+window.addEventListener('scroll', ()=>{ if(kbdTarget) placeKbd(); }, true);
+if(window.visualViewport){
+  visualViewport.addEventListener('resize', ()=>{ if(kbdTarget) placeKbd(); });
+  visualViewport.addEventListener('scroll',  ()=>{ if(kbdTarget) placeKbd(); });
+}
+// iOS 上有时首次滚动不触发，轻推一下文档滚动以唤起视图更新
+window.iOSWakeScroll = function(){
+  if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+    setTimeout(()=>{ window.scrollBy(0, 0); placeKbd(); }, 60);
+  }
+};
+
+/* ---------- 历史记录 ---------- */
+function getHist(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
+function setHist(arr){ localStorage.setItem(KEY, JSON.stringify(arr)); }
+
+function saveHist(){
+  if(!lastResult){ return; }
+  const arr = getHist();
+  arr.unshift({ ...lastResult, time: Date.now() });
+  setHist(arr.slice(0,50));   // 最多保留 50 条
+  renderHist();
+  toast('已保存到历史记录');
+}
+function renderHist(){
+  const arr = getHist();
+  const wrap = document.getElementById('histWrap');
+  const list = document.getElementById('histList');
+  const legend = document.getElementById('histLegend');
+  const empty = document.getElementById('histEmpty');
+  const btnExport = document.getElementById('btnExport');
+  const btnClear = document.getElementById('btnClear');
+  if(arr.length === 0){
+    // 空列表也保留面板，确保「粘贴导入」始终可用（否则清空后无法恢复）
+    wrap.classList.remove('hidden');
+    list.innerHTML = '';
+    list.classList.add('hidden');
+    legend.classList.add('hidden');
+    empty.classList.remove('hidden');
+    btnExport.classList.add('hidden');
+    btnClear.classList.add('hidden');
+    return;
+  }
+  wrap.classList.remove('hidden');
+  list.classList.remove('hidden');
+  legend.classList.remove('hidden');
+  empty.classList.add('hidden');
+  btnExport.classList.remove('hidden');
+  btnClear.classList.remove('hidden');
+  list.innerHTML = arr.map((r,i)=>{
+    const d = new Date(r.time);
+    const t = `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `<div class="hist-item" onclick="fill(${i})">
+      <div class="h-top">
+        <div class="h-e" style="color:var(--c-add)">${r.E.toLocaleString('zh-CN')}<small> 股</small></div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="h-time">${t}</span>
+          <span class="h-del" onclick="event.stopPropagation();del(${i})">✕</span>
+        </div>
+      </div>
+      <div class="h-params">
+        成本 <b style="color:var(--c-cost)">${fmtNum(r.A)}</b> × <b style="color:var(--c-cost)">${r.B}</b>股　→　目标价 <b style="color:var(--c-target)">${fmtNum(r.C)}</b><br>
+        买入价 <b style="color:var(--c-buy)">${fmtNum(r.D)}</b>　投入约 <b style="color:var(--c-add)">${r.money.toLocaleString('zh-CN',{maximumFractionDigits:0})}</b> 元　(${r.lot}手)<br>
+        理论值 ${r.rawE.toFixed(2)} 股 → 取整 <b style="color:var(--c-add)">${r.E}</b> 股　实际均价 <b style="color:var(--c-add)">${fmtNum(r.newCost)}</b>
+      </div>
+    </div>`;
+  }).join('');
+}
+function fill(i){
+  const r = getHist()[i]; if(!r) return;
+  document.getElementById('A').value = r.A;
+  document.getElementById('B').value = r.B;
+  document.getElementById('C').value = r.C;
+  document.getElementById('D').value = r.D;
+  calc();
+  window.scrollTo({top:0, behavior:'smooth'});
+  toast('已回填该记录参数');
+}
+function del(i){
+  const arr = getHist(); arr.splice(i,1); setHist(arr); renderHist();
+}
+function clearAll(){
+  localStorage.removeItem(KEY); renderHist(); toast('已清空');
+}
+/* 自定义确认框（替代被 WebView 拦截的 confirm） */
+function confirmClear(){
+  showConfirm('确定清空全部历史记录？', '此操作不可恢复，建议先「导出备份」。', ()=>{ clearAll(); });
+}
+
+/* ---------- 通用弹窗 ---------- */
+let _modalOkCb = null;
+function showConfirm(title, body, onOk){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = body || '';
+  document.getElementById('modalFoot').innerHTML =
+    `<button class="modal-btn-ghost" onclick="closeModal()">取消</button>` +
+    `<button class="modal-btn-primary" onclick="modalOk()">确定</button>`;
+  _modalOkCb = onOk;
+  document.getElementById('modalMask').classList.add('show');
+}
+function modalOk(){ const cb=_modalOkCb; closeModal(); if(cb) cb(); }
+function closeModal(){
+  document.getElementById('modalMask').classList.remove('show');
+  _modalOkCb = null;
+}
+// 点遮罩关闭
+document.addEventListener('DOMContentLoaded',()=>{
+  const mk=document.getElementById('modalMask');
+  if(mk) mk.addEventListener('click', e=>{ if(e.target===mk) closeModal(); });
+});
+
+/* ---------- 图表（纯 Canvas 手绘，无外部依赖） ---------- */
+let curTab = 0;
+
+function switchTab(i){
+  curTab = i;
+  document.getElementById('tab0').classList.toggle('active', i===0);
+  document.getElementById('tab1').classList.toggle('active', i===1);
+  if(lastResult){ drawChart(i); }
+}
+
+// 读取 CSS 变量，保证明暗主题配色一致
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+// 数值格式化（全局，两张图共用）：价格小数位最少2位、最多3位；
+// 若保留3位与保留2位等价（第3位小数为0），则只显示2位（如 13.000→13.00，10.357→10.357）
+function fmtNum(v){
+  const t3 = (+v).toFixed(3);
+  return t3.endsWith('0') ? (+v).toFixed(2) : t3;
+}
+const decOf = v => { const s = String(v); const i = s.indexOf('.'); return i<0 ? 0 : s.length-i-1; };
+const fmtShares = s => { const n=Math.round(s); return n>=1000 ? (n/1000).toFixed(n%1000===0?0:1)+'k' : String(n); };
+
+function setupCanvas(){
+  const cv = document.getElementById('cv');
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  return {g, w, h};
+}
+
+// 按数值跨度自动选一个“整齐”的刻度步长
+function niceStep(span, target){
+  const raw = span / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  const s = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return s * mag;
+}
+
+function drawChart(tab){
+  if(!lastResult) return;
+  tab === 0 ? drawStepChart() : drawSensChart();
+}
+
+/* 图1：摊薄效果线框图 —— X轴=股数, Y轴=股价
+   两个从原点出发的矩形线框：原持仓(窄而高 B×A)、补仓后(宽而矮 total×newCost)
+   两框重叠区(共同成本基底)打阴影，直观呈现“股数变多、股价变低”的摊薄关系 */
+function drawStepChart(){
+  const {g,w,h} = setupCanvas();
+  const r = lastResult;
+  const padL = 58, padR = 108, padT = 26, padB = 42;  // 右边距加宽，容纳框外右侧标注
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+
+  const P = { text: cssVar('--text'), sub: cssVar('--sub'), line: cssVar('--line'),
+              blue: cssVar('--blue'), green: cssVar('--green'),
+              blueTxt: cssVar('--c-cost'), purple: cssVar('--c-add-line'),
+              purpleTxt: cssVar('--c-add'), target: cssVar('--c-target'),
+              buy: cssVar('--c-buy'), drop: cssVar('--c-drop-line'),
+              dropTxt: cssVar('--c-drop') };
+
+  const B = r.B, A = r.A, E = r.E, D = r.D, C = r.C, newCost = r.newCost;
+  const totalShares = B + E;
+
+  /* Y轴不从0起，聚焦在数据区间[D,A]上下留白，把几条股价线充分拉开 */
+  const dataHi = Math.max(A, C, newCost);
+  const dataLo = Math.min(D, C, newCost);
+  const pad = (dataHi - dataLo) * 0.18 || 1;
+  let yHi = Math.max(dataHi + pad, A * 1.02);
+  let yLo = Math.min(Math.max(0, dataLo - pad), D * 0.98);
+
+  const X = s => padL + (s/totalShares)*plotW;
+  const Y = p => padT + plotH - (p - yLo)/(yHi - yLo)*plotH;
+  const baseY = padT + plotH;                   // x轴基线（=股价 yLo）
+  const x0 = X(0);
+
+  /* Y轴刻度：约5档，间距更舒展 */
+  const step = niceStep(yHi - yLo, 5);
+  g.font = '10px sans-serif'; g.textBaseline = 'middle';
+  g.strokeStyle = P.line; g.fillStyle = P.sub; g.lineWidth = 1; g.textAlign = 'right';
+  for(let v = Math.ceil(yLo/step)*step; v <= yHi; v += step){
+    const yy = Y(v);
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+    g.fillText(v.toFixed(2), padL - 6, yy);
+  }
+  /* X轴刻度（股数） */
+  const xStep = niceStep(totalShares, 4);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  for(let s = 0; s <= totalShares + 0.5; s += xStep){
+    const xx = X(Math.min(s, totalShares));
+    g.strokeStyle = P.line; g.beginPath(); g.moveTo(xx, padT); g.lineTo(xx, baseY); g.stroke();
+    g.fillStyle = P.sub; g.fillText(fmtShares(s), xx, baseY + 13);
+  }
+
+  const yA = Y(A), yAvg = Y(newCost), yD = Y(D);
+  const xB = X(B), xTot = X(totalShares);
+
+  /* 重叠区（共同成本基底）：淡紫阴影 */
+  g.fillStyle = 'rgba(139,92,246,0.12)';
+  g.fillRect(x0, yAvg, xB - x0, baseY - yAvg);
+  g.strokeStyle = 'rgba(139,92,246,0.30)'; g.lineWidth = 1; g.setLineDash([2,2]);
+  g.strokeRect(x0, yAvg, xB - x0, baseY - yAvg);
+  g.setLineDash([]);
+
+  /* 原持仓矩形线框（蓝色）窄而高 */
+  g.strokeStyle = P.blueTxt; g.lineWidth = 2; g.setLineDash([]);
+  g.strokeRect(x0, yA, xB - x0, baseY - yA);
+  /* 补仓后矩形线框（淡紫）宽而矮 */
+  g.strokeStyle = P.purple; g.lineWidth = 2; g.setLineDash([]);
+  g.strokeRect(x0, yAvg, xTot - x0, baseY - yAvg);
+
+  const rightX = w - padR;          // 绘图区右边框
+  const labX = rightX + 6;          // 框外标注左起点
+
+  /* 目标价虚线（青绿，独立色）—— 标注移到右边框外 */
+  if(C > 0 && C >= yLo && C <= yHi){
+    const yc = Y(C);
+    g.strokeStyle = P.target; g.lineWidth = 1.5; g.setLineDash([6,3]);
+    g.beginPath(); g.moveTo(padL, yc); g.lineTo(rightX, yc); g.stroke();
+    g.setLineDash([]);
+    g.textAlign = 'left'; g.font = 'bold 10px sans-serif'; g.fillStyle = P.target; g.textBaseline = 'middle';
+    g.fillText('目标价 '+fmtNum(C), labX, yc);
+  }
+  /* 计划买入价虚线（玫红，独立色）—— 标注移到右边框外 */
+  if(D > 0 && D >= yLo && D <= yHi){
+    g.strokeStyle = P.buy; g.lineWidth = 1.5; g.setLineDash([3,3]);
+    g.beginPath(); g.moveTo(padL, yD); g.lineTo(rightX, yD); g.stroke();
+    g.setLineDash([]);
+    g.textAlign = 'left'; g.font = 'bold 10px sans-serif'; g.fillStyle = P.buy; g.textBaseline = 'middle';
+    g.fillText('买入价 '+fmtNum(D), labX, yD);
+  }
+
+  /* 每股成本下降标注（独立色=橙色，不与其他线重复），移到右边框外并引指示线 */
+  const dropMid = (yA + yAvg)/2;
+  g.strokeStyle = P.drop; g.lineWidth = 1; g.setLineDash([]);
+  g.beginPath(); g.moveTo(rightX, yAvg); g.lineTo(rightX + 7, yAvg);   // 从均价线框顶引出
+  g.moveTo(rightX + 7, yAvg); g.lineTo(rightX + 7, dropMid); g.stroke();
+  g.fillStyle = P.dropTxt; g.textAlign = 'left'; g.font = 'bold 10px sans-serif'; g.textBaseline = 'middle';
+  g.fillText('每股成本↓'+fmtNum(A-newCost)+'元', labX, dropMid);
+
+  /* 标签 */
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left'; g.font = 'bold 11px sans-serif'; g.fillStyle = P.blueTxt;
+  g.fillText('原持仓 '+fmtNum(A)+'元 · '+fmtShares(B)+'股', x0 + 3, yA - 5);
+  g.textAlign = 'right'; g.font = 'bold 11px sans-serif'; g.fillStyle = P.purpleTxt;
+  g.fillText('补仓后 '+fmtNum(newCost)+'元 · '+fmtShares(totalShares)+'股', xTot - 3, yAvg - 5);
+  /* 补仓信息：股价在前、股数在后，格式与原持仓/补仓后一致（不用@）
+     居中于“补仓列”(xB~xTot)，按实测文字宽度夹紧，保证真正居中且不溢出绘图区 */
+  g.textAlign = 'center'; g.font = '10px sans-serif'; g.fillStyle = P.purpleTxt;
+  const addTxt = '补仓 '+fmtNum(D)+'元 · '+fmtShares(E)+'股';
+  const addTW = g.measureText(addTxt).width;
+  let addCx = (xB + xTot) / 2;                    // 补仓列水平中点
+  const addMin = padL + addTW/2, addMax = rightX - addTW/2;
+  if(addCx < addMin) addCx = addMin;              // 列窄时防止文字溢出左边框
+  if(addCx > addMax) addCx = addMax;              // 防止溢出右边框
+  g.fillText(addTxt, addCx, baseY - 8);
+
+  /* 坐标轴标题 */
+  g.textAlign = 'center'; g.font = '10px sans-serif'; g.fillStyle = P.sub; g.textBaseline='alphabetic';
+  g.fillText('持股数（股）→', padL + plotW/2, h - 2);
+  g.save(); g.translate(11, padT + plotH/2); g.rotate(-Math.PI/2);
+  g.fillText('股价（元）→', 0, 0); g.restore();
+
+  const drop = (A - newCost);
+  const pct = (drop / A * 100);
+  document.getElementById('chartNote').innerHTML =
+    `补仓 <b class="c-pri">${E.toLocaleString('zh-CN')}</b> 股后<br>` +
+    `均价由 <b class="c-blue">${fmtNum(A)}</b> 元降至 <b class="c-pri">${fmtNum(newCost)}</b> 元<br>` +
+    `每股成本下降 <b class="c-drop">${fmtNum(drop)}</b> 元（约 <b class="c-drop">${pct.toFixed(2)}%</b>）<br>` +
+    `<i class="dot dot-b">■</i> 原持仓成本　<i class="dot dot-p">■</i> 补仓后均价<br>` +
+    `<i class="dot dot-g">┄</i> 目标价 ${fmtNum(C)}　<i class="dot dot-buy">┄</i> 计划买入价 ${fmtNum(D)}`;
+}
+
+/* 图2：补仓股数敏感性曲线 —— 买入价越低，需补越少 */
+function drawSensChart(){
+  const {g,w,h} = setupCanvas();
+  const r = lastResult;
+  const padL = 46, padR = 96, padT = 20, padB = 30;   // 右边距加宽，与摊薄图一致的框外标注
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  const rightX = w - padR, labX = rightX + 6;         // 绘图区右边框 / 框外标注起点
+  const P = { text: cssVar('--text'), sub: cssVar('--sub'), line: cssVar('--line'),
+              pri: cssVar('--primary'), pri2: cssVar('--primary2'), green: cssVar('--green'),
+              purple: cssVar('--c-add-line'), buy: cssVar('--c-buy'),
+              target: cssVar('--c-target'), drop: cssVar('--c-drop-line') };
+
+  // 买入价取值范围：从目标价的 55% 到刚好低于目标价；若用户填的买入价 D 更低，则下限延伸到 D 之下，保证玫红虚线不跑出图外
+  const axisLo = Math.min(r.C * 0.55, r.D);
+  const dLo = Math.max(0.01, axisLo - (r.C - axisLo) * 0.06);   // 向下留 6% 余量
+  const dHi = r.C * 0.999;
+  const N = 60;
+  const pts = [];
+  for(let i=0;i<=N;i++){
+    const d = dLo + (dHi - dLo)*i/N;
+    const raw = r.B * (r.C - r.A) / (d - r.C);   // 恒为正
+    pts.push({ d, e: Math.ceil(raw/100)*100 });
+  }
+  const eMax = Math.max(...pts.map(p=>p.e)) * 1.05;
+  const eMin = Math.min(...pts.map(p=>p.e)) * 0.95;
+
+  const X = d => padL + (d - dLo)/(dHi - dLo)*plotW;
+  const Y = e => padT + plotH - (e - eMin)/(eMax - eMin || 1)*plotH;
+
+  // 网格 + Y 轴（股数）
+  const step = niceStep(eMax - eMin, 4);
+  g.font = '10px sans-serif'; g.textBaseline = 'middle';
+  g.strokeStyle = P.line; g.fillStyle = P.sub; g.lineWidth = 1; g.textAlign = 'right';
+  for(let v = Math.floor(eMin/step)*step; v <= eMax; v += step){
+    const yy = Y(v);
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+    g.fillText((v/100).toFixed(0)+'手', padL - 6, yy);
+  }
+
+  // 竖向网格线（与 X 轴刻度对齐）
+  g.strokeStyle = P.line; g.lineWidth = 1;
+  for(let i=0;i<=4;i++){
+    const d = dLo + (dHi-dLo)*i/4;
+    g.beginPath(); g.moveTo(X(d), padT); g.lineTo(X(d), padT+plotH); g.stroke();
+  }
+
+  // 面积 + 曲线
+  g.beginPath();
+  pts.forEach((p,i)=>{ const x=X(p.d), y=Y(p.e); i?g.lineTo(x,y):g.moveTo(x,y); });
+  g.lineTo(X(dHi), padT+plotH); g.lineTo(X(dLo), padT+plotH); g.closePath();
+  const area = g.createLinearGradient(0, padT, 0, padT+plotH);
+  area.addColorStop(0, 'rgba(124,58,237,.20)');
+  area.addColorStop(1, 'rgba(124,58,237,0)');
+  g.fillStyle = area; g.fill();
+
+  g.beginPath();
+  pts.forEach((p,i)=>{ const x=X(p.d), y=Y(p.e); i?g.lineTo(x,y):g.moveTo(x,y); });
+  g.strokeStyle = P.purple; g.lineWidth = 2.2; g.stroke();
+
+  // 标记当前设定的买入价 D（玫红虚线，与摊薄图“买入价”同色）
+  const xd = X(r.D), yd = Y(r.E);
+  g.strokeStyle = P.buy; g.lineWidth = 1.3; g.setLineDash([3,3]);
+  g.beginPath(); g.moveTo(xd, padT); g.lineTo(xd, padT+plotH); g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.arc(xd, yd, 4.5, 0, Math.PI*2);
+  g.fillStyle = P.buy; g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+
+  // 买入价相关信息 → 集中到右上角，颜色统一玫红（与买入价虚线同色）
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.font = 'bold 10px sans-serif'; g.fillStyle = P.buy;
+  g.fillText('买入价 '+fmtNum(r.D)+'元', labX, padT + 8);
+  g.font = '10px sans-serif';
+  g.fillText('需补 '+r.E.toLocaleString('zh-CN')+'股', labX, padT + 20);
+  g.strokeStyle = P.buy; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(xd, padT); g.lineTo(rightX, padT); g.lineTo(labX - 2, padT + 8); g.stroke();
+
+  // X 轴刻度
+  g.font = '10px sans-serif'; g.fillStyle = P.sub; g.textBaseline = 'top';
+  for(let i=0;i<=4;i++){
+    const d = dLo + (dHi-dLo)*i/4;
+    g.fillText(d.toFixed(2), X(d), padT + plotH + 6);
+  }
+  g.textAlign = 'center'; g.fillStyle = P.text; g.font = '11px sans-serif';
+  g.fillText('计划买入价（元/股）→ 越便宜越省力', padL + plotW/2, padT + plotH + 18);
+
+  // 便宜 10% 的参考点 → 框外青绿标注（与摊薄图“目标价”同色）
+  const dRef = r.D * 0.9;
+  if(dRef >= dLo && dRef <= dHi){
+    const raw = r.B * (r.C - r.A) / (dRef - r.C);
+    const eRef = Math.ceil(raw/100)*100;
+    const save = r.E - eRef;
+    const xRef = X(dRef), yRef = Y(eRef);
+    g.fillStyle = P.target; g.strokeStyle = P.target; g.lineWidth = 1;
+    g.beginPath(); g.arc(xRef, yRef, 3.5, 0, Math.PI*2); g.fill();
+    // 更低价格示例 → 标注放右下方（青绿，与目标价同色）
+    const yLbl = padT + plotH - 14;
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '10px sans-serif';
+    g.fillText('便宜10% '+fmtNum(dRef)+'元', labX, yLbl - 6);
+    g.fillText('需补 '+eRef.toLocaleString('zh-CN')+'股', labX, yLbl + 6);
+    g.beginPath(); g.moveTo(xRef, yRef); g.lineTo(rightX, yLbl); g.lineTo(labX - 2, yLbl); g.stroke();
+    document.getElementById('chartNote').innerHTML =
+      `曲线越靠右（买入价越低）所需股数越少。按当前 <b style="color:var(--c-buy)">买入价 ${fmtNum(r.D)}元</b> 需补 <b style="color:var(--c-buy)">${r.E.toLocaleString('zh-CN')}股</b>；` +
+      `若能在 <b style="color:var(--c-target)">${fmtNum(dRef)}元</b>（比现在低 10%）买入，只需 <b style="color:var(--c-target)">${eRef.toLocaleString('zh-CN')}股</b>，` +
+      (save > 0 ? `可少补 <b style="color:var(--c-target)">${save.toLocaleString('zh-CN')}</b> 股，省下不少资金。` : `股数基本相当。`);
+  } else {
+    document.getElementById('chartNote').innerHTML =
+      `曲线越靠右（买入价越低）所需股数越少。当前 <b style="color:var(--c-buy)">买入价 ${fmtNum(r.D)}元</b> 需补 <b style="color:var(--c-buy)">${r.E.toLocaleString('zh-CN')}股</b>；继续等更低价位买入可显著减少补仓量。`;
+  }
+}
+
+window.addEventListener('resize', ()=>{ if(lastResult) drawChart(curTab); if(kbdTarget) placeKbd(); });
+
+/* ---------- 导出 / 导入备份 ---------- */
+function exportHist(){
+  const arr = getHist();
+  if(arr.length === 0){ toast('暂无记录可导出'); return; }
+  const data = { app:'stockCalc', version:1, exportTime:new Date().toISOString(), count:arr.length, records:arr };
+  const text = JSON.stringify(data, null, 2);
+  window._expText = text;
+
+  // 弹出面板，提供复制文本保存
+  document.getElementById('modalTitle').textContent = '导出备份（'+arr.length+' 条）';
+  const tip = `点「复制文本」后粘贴到备忘录/微信收藏保存即可；换手机或重装后用「粘贴导入」恢复。`;
+  document.getElementById('modalBody').innerHTML =
+    tip +
+    `<textarea class="modal-textarea" id="expText" readonly onclick="this.select()">${text}</textarea>`;
+  const foot = `<button class="modal-btn-ghost" onclick="closeModal()">关闭</button>` +
+    `<button class="modal-btn-primary" onclick="copyExp()">复制文本</button>`;
+  document.getElementById('modalFoot').innerHTML = foot;
+  document.getElementById('modalMask').classList.add('show');
+}
+function copyExp(){
+  const t = document.getElementById('expText');
+  try{
+    t.select(); t.setSelectionRange(0, 99999);
+    const ok = document.execCommand('copy');
+    if(!ok && navigator.clipboard){ navigator.clipboard.writeText(window._expText); }
+    toast('已复制，去粘贴保存即可');
+  }catch(e){ toast('请长按文本手动复制'); }
+}
+
+/* 粘贴导入：唯一恢复方式，不依赖文件选择器 */
+function pasteImport(){
+  document.getElementById('modalTitle').textContent = '粘贴导入';
+  document.getElementById('modalBody').innerHTML =
+    `把备份 JSON 文本粘贴到下面，点「导入」合并（按时间去重）。`;
+  document.getElementById('modalFoot').innerHTML =
+    `<button class="modal-btn-ghost" onclick="closeModal()">取消</button>` +
+    `<button class="modal-btn-primary" onclick="doPasteImport()">导入</button>`;
+  // 复用 body，追加文本框
+  document.getElementById('modalBody').innerHTML +=
+    `<textarea class="modal-textarea" id="impText" placeholder="在此粘贴备份 JSON…"></textarea>`;
+  document.getElementById('modalMask').classList.add('show');
+}
+function doPasteImport(){
+  const txt = (document.getElementById('impText').value||'').trim();
+  if(!txt){ toast('请先粘贴内容'); return; }
+  try{
+    const data = JSON.parse(txt);
+    const incoming = Array.isArray(data) ? data : data.records;
+    if(!Array.isArray(incoming)) throw new Error('格式错误');
+    const clean = incoming.filter(r=>r&&r.A!=null&&r.B!=null&&r.C!=null&&r.D!=null)
+      .map(r=>({...r, time:r.time||Date.now()}));
+    if(clean.length===0){ toast('没有有效记录'); return; }
+    const old = getHist();
+    const map = new Map();
+    [...clean,...old].forEach(r=>map.set(r.time+'_'+r.A+'_'+r.B+'_'+r.E, r));
+    const merged = [...map.values()].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,50);
+    setHist(merged); renderHist(); closeModal();
+    toast(`已导入，现有 ${merged.length} 条记录`);
+  }catch(e){
+    toast('内容不是有效 JSON');
+  }
+}
+renderHist();
+</script>
+</body>
+</html>
