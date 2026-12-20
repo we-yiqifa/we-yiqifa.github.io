@@ -368,7 +368,7 @@
     • 买入价 D 必须低于目标价 C，补仓才有效；<br>
     • 结果未计手续费、印花税等交易成本，实际需略多买一点；<br>
     • 点击任意历史记录可一键回填参数，方便反复试算；<br>
-    • 记录保存在本机浏览器中，清除浏览数据会一并消失，<b>建议定期「导出备份」</b>；<br>
+    • 记录<b>只保存在你当前这台设备的浏览器里</b>，不上传服务器，其他用户/其他手机都看不到；清除浏览数据或换浏览器会看不到原记录，<b>建议定期「导出备份」</b>；<br>
     • 「导出备份」点「复制文本」，粘贴到备忘录/微信收藏保存即可；<br>
     • 换手机或重装后用「<b>粘贴导入</b>」恢复：先复制备份文本，再点「粘贴导入」粘进弹窗、点「导入」即可合并（按时间去重）；<br>
     • 点输入框会弹出内置数字键盘，「股数」键自动隐藏小数点，价格键支持小数。
@@ -738,9 +738,75 @@ window.iOSWakeScroll = function(){
   }
 };
 
-/* ---------- 历史记录 ---------- */
-function getHist(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
-function setHist(arr){ localStorage.setItem(KEY, JSON.stringify(arr)); }
+/* ---------- 历史记录（本机私有存储，已加固）----------
+   ★ 记录只写在本机浏览器 localStorage，本文件不含任何联网/上传代码。
+     不同设备、不同浏览器、同一手机的不同浏览器之间，记录互不可见。
+   ★ 存储键带本机唯一标识（随机 deviceId），即使被部署在共享/公共环境，
+     也不会读写到别人的记录。
+   ★ 安全上下文（HTTPS / localhost）下使用 localStorage；
+     若在非安全环境（如 http:// 的局域网 IP）打开被浏览器禁用 storage，
+     自动降级为「仅本次打开有效」的内存存储，页面关闭即清空，
+     同样不会出现多人共享。 */
+var STORE_AVAILABLE = (function(){
+  try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return true; }
+  catch(e){ return false; }
+})();
+var DEVICE_ID = (function(){
+  var K='stockCalcDeviceId';
+  try{
+    var v=localStorage.getItem(K);
+    if(!v){ v='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36); localStorage.setItem(K,v); }
+    return v;
+  }catch(e){ return 'mem'+Math.random().toString(36).slice(2,10); }
+})();
+function storeGet(k){
+  if(STORE_AVAILABLE){ return localStorage.getItem(KEY+':'+DEVICE_ID+':'+k); }
+  return storeGet._mem && storeGet._mem[k] != null ? storeGet._mem[k] : null;
+}
+function storeSet(k,v){
+  if(STORE_AVAILABLE){ localStorage.setItem(KEY+':'+DEVICE_ID+':'+k, v); return true; }
+  storeGet._mem = storeGet._mem || {}; storeGet._mem[k] = v; return false;
+}
+function storeDel(k){
+  if(STORE_AVAILABLE){ localStorage.removeItem(KEY+':'+DEVICE_ID+':'+k); return; }
+  if(storeGet._mem) delete storeGet._mem[k];
+}
+/* 读取时做迁移+清洗：老版本若存在不带设备前缀的公共键，合并进本机后删除，
+   且只在本机保留，不会回写到公共位置 */
+(function migrateLegacyStore(){
+  if(!STORE_AVAILABLE) return;
+  try{
+    var oldRaw = localStorage.getItem(KEY);   // 老版本公共键，如存在则说明曾共用
+    if(oldRaw){
+      var cur = storeGet('records');
+      if(!cur){ storeSet('records', oldRaw); }
+      localStorage.removeItem(KEY);            // 立即清掉公共键，杜绝再被共享读写
+    }
+  }catch(e){}
+})();
+function getHist(){
+  try{ var v=storeGet('records'); var a=v?JSON.parse(v):[]; return Array.isArray(a)?a:[]; }
+  catch(e){ return []; }
+}
+function setHist(arr){ storeSet('records', JSON.stringify(arr)); }
+/* 仅清空本机自己的记录，不影响其他设备/访客 */
+function clearAll(){
+  storeDel('records'); renderHist();
+  toast(STORE_AVAILABLE ? '已清空本机记录' : '已清空（本次打开有效，未写入本机）');
+}
+/* 首次打开且未写入过记录时，提示隐私边界 */
+(function privacyTip(){
+  try{
+    if(!STORE_AVAILABLE){
+      setTimeout(function(){ toast('当前为非安全环境，记录仅本次打开有效'); }, 1200);
+      return;
+    }
+    if(storeGet('records')===null && !localStorage.getItem(KEY+':'+DEVICE_ID+':privacySeen')){
+      storeSet('privacySeen','1');
+      setTimeout(function(){ toast('记录仅保存在本机浏览器，他人不可见'); }, 1200);
+    }
+  }catch(e){}
+})();
 
 function saveHist(){
   if(!lastResult){ return; }
@@ -807,9 +873,7 @@ function fill(i){
 function del(i){
   const arr = getHist(); arr.splice(i,1); setHist(arr); renderHist();
 }
-function clearAll(){
-  localStorage.removeItem(KEY); renderHist(); toast('已清空');
-}
+
 /* 自定义确认框（替代被 WebView 拦截的 confirm） */
 function confirmClear(){
   showConfirm('确定清空全部历史记录？', '此操作不可恢复，建议先「导出备份」。', ()=>{ clearAll(); });
@@ -1135,7 +1199,7 @@ function exportHist(){
 
   // 弹出面板，提供复制文本保存
   document.getElementById('modalTitle').textContent = '导出备份（'+arr.length+' 条）';
-  const tip = `点「复制文本」后粘贴到备忘录/微信收藏保存即可；换手机或重装后用「粘贴导入」恢复。`;
+  const tip = `点「复制文本」后粘贴到备忘录/微信收藏保存即可；记录仅保存在你本机浏览器，他人不可见；换手机或重装后用「粘贴导入」恢复。`;
   document.getElementById('modalBody').innerHTML =
     tip +
     `<textarea class="modal-textarea" id="expText" readonly onclick="this.select()">${text}</textarea>`;
