@@ -808,9 +808,27 @@ function clearAll(){
   }catch(e){}
 })();
 
-function saveHist(){
+/* 判断两条记录是否为「同一组数据」：以 4 个输入参数为准 */
+function sameRec(a, b){
+  const eq = (x, y)=> Number(x) === Number(y);
+  return eq(a.A,b.A) && eq(a.B,b.B) && eq(a.C,b.C) && eq(a.D,b.D);
+}
+function saveHist(force){
   if(!lastResult){ return; }
   const arr = getHist();
+  // 已存在完全相同参数的记录 → 先提示，可由用户选择是否仍要保存
+  const dupIdx = arr.findIndex(r => sameRec(r, lastResult));
+  if(dupIdx !== -1 && !force){
+    const t = new Date(arr[dupIdx].time);
+    const tStr = `${t.getMonth()+1}月${t.getDate()}日 ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+    showConfirm(
+      '这组数据已保存过',
+      `相同参数已于 <b>${tStr}</b> 保存过一条记录。<br>是否仍要再保存一条？`,
+      ()=>{ saveHist(true); },     // 用户确认 → 强制保存
+      '仍要保存'                    // 自定义确定按钮文案
+    );
+    return;
+  }
   arr.unshift({ ...lastResult, time: Date.now() });
   setHist(arr.slice(0,50));   // 最多保留 50 条
   renderHist();
@@ -881,12 +899,12 @@ function confirmClear(){
 
 /* ---------- 通用弹窗 ---------- */
 let _modalOkCb = null;
-function showConfirm(title, body, onOk){
+function showConfirm(title, body, onOk, okText){
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalBody').innerHTML = body || '';
   document.getElementById('modalFoot').innerHTML =
     `<button class="modal-btn-ghost" onclick="closeModal()">取消</button>` +
-    `<button class="modal-btn-primary" onclick="modalOk()">确定</button>`;
+    `<button class="modal-btn-primary" onclick="modalOk()">${okText || '确定'}</button>`;
   _modalOkCb = onOk;
   document.getElementById('modalMask').classList.add('show');
 }
